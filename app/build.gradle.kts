@@ -121,6 +121,7 @@ val copyPrivacyPolicy by tasks.registering(Copy::class) {
 tasks.named("preBuild").configure { dependsOn(copyPrivacyPolicy) }
 
 dependencies {
+    testImplementation(libs.junit)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)

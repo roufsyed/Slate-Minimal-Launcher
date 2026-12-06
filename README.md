@@ -6,6 +6,15 @@ A text-only Android home screen built for focus. No icons. No app drawers. No al
 
 ---
 
+## Shortcut home
+
+Enable **Shortcut home** in Slate Settings to give your favorite apps a separate landing page. Press Android Home to return to it. Swipe left or tap **App library** to open the existing app library, and swipe right to return. Your existing left and right gesture assignments resume when you switch Shortcut home off.
+
+Long-press an app in the library and choose **Add to shortcut home**. Long-press it on the shortcut page or in the library to remove it. This list is separate from pins in the main app list and stays on the device when you close or disable the page. App names and work-profile markers follow your Slate settings. Hidden and unavailable apps do not appear on the shortcut page.
+
+The page shows the time, date, and an animated battery ring. Use the bottom icons to open your phone dialer or camera. If Android has no compatible handler, Slate returns to the app library.
+
+
 ## Screenshots
 
 <table align="center" width="100%">

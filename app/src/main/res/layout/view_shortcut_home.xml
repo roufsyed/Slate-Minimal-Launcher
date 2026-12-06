@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:id="@+id/shortcutScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="28dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="16dp">
+
+            <FrameLayout
+                android:layout_width="184dp"
+                android:layout_height="184dp"
+                android:layout_gravity="center_horizontal">
+
+                <com.slate.launcher.ShortcutBatteryRing
+                    android:id="@+id/shortcutBattery"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="yes" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextClock
+                        android:id="@+id/shortcutClock"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="12dp"
+                        android:format12Hour="h:mm:ss a"
+                        android:format24Hour="HH:mm:ss"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:autoSizeMinTextSize="14sp"
+                        android:autoSizeMaxTextSize="30sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform" />
+
+                    <TextClock
+                        android:id="@+id/shortcutDate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:alpha="0.8"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/shortcutEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:text="@string/shortcut_home_empty"
+                android:textSize="16sp" />
+
+            <LinearLayout
+                android:id="@+id/shortcutItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <ImageButton
+            android:id="@+id/shortcutDialer"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/shortcut_home_dialer"
+            android:src="@drawable/ic_shortcut_dialer" />
+
+        <TextView
+            android:id="@+id/shortcutLibrary"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/shortcut_home_library" />
+
+        <ImageButton
+            android:id="@+id/shortcutCamera"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/shortcut_home_camera"
+            android:src="@drawable/ic_shortcut_camera" />
+    </LinearLayout>
+</LinearLayout>

@@ -61,6 +61,11 @@ import kotlin.math.abs
 
 class AppDrawerFragment : Fragment() {
 
+    private lateinit var libraryPage: LinearLayout
+    private lateinit var shortcutHome: ShortcutHomeView
+    private var shortcutPage = ShortcutPage.LIBRARY
+    private var shortcutHomeEnabled = false
+
     private lateinit var scrollView: ScrollView
     private lateinit var flowLayout: FlexboxLayout
     private lateinit var searchContainer: LinearLayout
@@ -78,6 +83,7 @@ class AppDrawerFragment : Fragment() {
     private var scrollYOnDown = 0
     private var statusBarHeight = 0
     private var bottomInset = 0
+    private var shortcutInsets = androidx.core.graphics.Insets.NONE
     private var isImeVisible: Boolean = false
     /**
      * Reference to the currently-showing FAQ detail dialog (if any) so the fragment can dismiss
@@ -135,7 +141,14 @@ class AppDrawerFragment : Fragment() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.fragment_app_drawer, container, false)
+    ): View {
+        libraryPage = inflater.inflate(R.layout.fragment_app_drawer, container, false) as LinearLayout
+        shortcutHome = ShortcutHomeView(inflater.context).apply { visibility = View.GONE }
+        return ShortcutPagerView(inflater.context).apply {
+            addView(libraryPage, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addView(shortcutHome, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -184,7 +197,7 @@ class AppDrawerFragment : Fragment() {
             object : GestureDetector.SimpleOnGestureListener() {
 
                 override fun onDown(e: MotionEvent): Boolean {
-                    scrollYOnDown = scrollView.scrollY
+                    scrollYOnDown = activePageScrollY()
                     return true // must return true for GestureDetector to track the sequence
                 }
 
@@ -194,7 +207,9 @@ class AppDrawerFragment : Fragment() {
                     // fire the call here and consume the gesture. We deliberately do NOT also
                     // show the home menu - that would race with the freshly-fired call intent
                     // and surprise the user with a customisation dialog they didn't ask for.
-                    if (prefs.directCallEnabled && prefs.directCallTrigger == "longPress") {
+                    if (shortcutPage == ShortcutPage.LIBRARY &&
+                        prefs.directCallEnabled && prefs.directCallTrigger == "longPress"
+                    ) {
                         val widget = quickStrip?.widgetForRawTouch(e.rawX, e.rawY)
                         if (widget is CallShortcutWidget) {
                             widget.onLongPressDirect(requireContext())
@@ -230,7 +245,9 @@ class AppDrawerFragment : Fragment() {
                     //      the app and the second tap goes to the launched app, so this branch
                     //      rarely fires - but the check is defensive symmetry with onLongPress.
                     if (touchStartedOnApp) return false
-                    if (quickStrip?.widgetForRawTouch(e.rawX, e.rawY) != null) return false
+                    if (shortcutPage == ShortcutPage.LIBRARY &&
+                        quickStrip?.widgetForRawTouch(e.rawX, e.rawY) != null
+                    ) return false
                     lockScreen()
                     return true
                 }
@@ -253,7 +270,7 @@ class AppDrawerFragment : Fragment() {
                     if (ratio > 0.65f) return false
 
                     // If content scrolled significantly during this touch, it was a list scroll
-                    val scrollDelta = abs(scrollView.scrollY - scrollYOnDown)
+                    val scrollDelta = abs(activePageScrollY() - scrollYOnDown)
                     val density = resources.displayMetrics.density
                     if (scrollDelta > density * 80) return false
 
@@ -265,16 +282,43 @@ class AppDrawerFragment : Fragment() {
                         else Direction.UP
                     }
 
+                    // The pager owns horizontal motion while shortcut home is enabled.
+                    if (shortcutHomeEnabled && (dir == Direction.LEFT || dir == Direction.RIGHT))
+                        return false
+
                     // Swipe down while search is in use → close search
-                    if (dir == Direction.DOWN && isSearchInUse()) {
+                    if (dir == Direction.DOWN && shortcutPage == ShortcutPage.LIBRARY && isSearchInUse()) {
                         closeSearch(); return true
                     }
                     // Swipe down only triggers when already at top
-                    if (dir == Direction.DOWN && scrollView.scrollY != 0)
+                    if (dir == Direction.DOWN && activePageScrollY() != 0)
                         return false
 
                     return executeGestureAction(1, dir)
                 }
+            }
+        )
+
+        (view as ShortcutPagerView).apply {
+            pagingEnabled = { shortcutHomeEnabled && !isSearchInUse() && !isSelecting }
+            onPageSwipe = { direction -> shortcutPage.destination(direction)?.let(::showShortcutPage) }
+        }
+        shortcutHome.bindActions(
+            touch = ::forwardShortcutTouch,
+            showLibrary = { showShortcutPage(ShortcutPage.LIBRARY) },
+            openDialer = {
+                openShortcutUtility(
+                    Intent(Intent.ACTION_DIAL),
+                    Intent(Intent.ACTION_VIEW, Uri.parse("tel:")),
+                    R.string.shortcut_dialer_unavailable
+                )
+            },
+            openCamera = {
+                openShortcutUtility(
+                    Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+                    Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),
+                    R.string.shortcut_camera_unavailable
+                )
             }
         )
 
@@ -294,6 +338,8 @@ class AppDrawerFragment : Fragment() {
                         isSelecting -> clearSelection()
                         currentFolderId != null -> exitFolder()
                         isSearchOpen && searchInput.hasFocus() -> closeSearch()
+                        shortcutHomeEnabled && shortcutPage == ShortcutPage.LIBRARY ->
+                            showShortcutPage(ShortcutPage.HOME)
                     }
                     // Launcher never exits
                 }
@@ -335,12 +381,21 @@ class AppDrawerFragment : Fragment() {
                 bottomInset = newBottomInset
                 applyChromeLayout()
             }
+            shortcutInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            shortcutHome.setInsets(shortcutInsets)
             ViewCompat.onApplyWindowInsets(v, insets)
         }
     }
 
     override fun onResume() {
         super.onResume()
+        val enabled = prefs.shortcutHomeEnabled
+        if (enabled != shortcutHomeEnabled) {
+            shortcutHomeEnabled = enabled
+            shortcutPage = if (enabled) ShortcutPage.HOME else ShortcutPage.LIBRARY
+        }
         SlateNotificationService.onChange = {
             activity?.runOnUiThread { rerenderCurrentView() }
         }
@@ -388,6 +443,7 @@ class AppDrawerFragment : Fragment() {
         // (which sets the strip's visibility per `prefs.quickStripEnabled` + widget count) and
         // AFTER the search-visibility branch above.
         applyChromeLayout()
+        showShortcutPage(shortcutPage)
         reconcileDoubleTapPref()
         // Contact-search reconcile: if READ_CONTACTS was revoked from system Settings while
         // the launcher was in the background, flip the pref off silently so subsequent
@@ -438,6 +494,7 @@ class AppDrawerFragment : Fragment() {
         profileReceiver = null
         fastScrollBubble.animate().cancel()
         quickStrip?.stop()
+        shortcutHome.setBatteryUpdates(false)
     }
 
     override fun onDestroyView() {
@@ -485,7 +542,7 @@ class AppDrawerFragment : Fragment() {
      * strip's height, so the list above it keeps its size.
      */
     private fun applyChromeLayout() {
-        val root = requireView() as android.widget.LinearLayout
+        val root = libraryPage
         val frameLayout = scrollView.parent as View
         val stripContainer = root.findViewById<View>(R.id.quickStripContainer)
         val searchAtBottom = prefs.searchBarPosition == "bottom"
@@ -670,6 +727,7 @@ class AppDrawerFragment : Fragment() {
     }
 
     fun openSearch() {
+        if (shortcutPage == ShortcutPage.HOME) showShortcutPage(ShortcutPage.LIBRARY)
         isSearchOpen = true
         applySearchColors()
         searchContainer.visibility = View.VISIBLE
@@ -1127,6 +1185,88 @@ class AppDrawerFragment : Fragment() {
         // Fast scroll only makes sense for the flat main list; hide it inside folders.
         if (currentFolderId == null) configureFastScroll(allAppsForUsage)
         else fastScroll.visibility = View.GONE
+        if (shortcutPage == ShortcutPage.HOME) renderShortcutHome(allAppsForUsage)
+    }
+
+    fun returnToShortcutHome() {
+        if (view == null || !prefs.shortcutHomeEnabled) return
+        shortcutHomeEnabled = true
+        if (isSearchOpen) closeSearch()
+        if (isSelecting) clearSelection()
+        if (currentFolderId != null) exitFolder()
+        scrollView.scrollTo(0, 0)
+        showShortcutPage(ShortcutPage.HOME)
+    }
+
+    private fun showShortcutPage(page: ShortcutPage) {
+        shortcutPage = page
+        val showHome = page == ShortcutPage.HOME
+        libraryPage.visibility = if (showHome) View.GONE else View.VISIBLE
+        shortcutHome.visibility = if (showHome) View.VISIBLE else View.GONE
+        if (showHome) {
+            shortcutHome.setInsets(shortcutInsets)
+            renderShortcutHome(repository.getAllApps())
+        }
+        shortcutHome.setBatteryUpdates(showHome && isResumed)
+    }
+
+    private fun activePageScrollY(): Int =
+        if (shortcutPage == ShortcutPage.HOME) shortcutHome.contentScrollY else scrollView.scrollY
+
+    private fun renderShortcutHome(visibleApps: List<AppInfo>) {
+        val byKey = visibleApps.associateBy(AppInfo::homeShortcutKey)
+        val apps = prefs.shortcutHomeApps.mapNotNull(byKey::get)
+        shortcutHome.render(
+            apps, prefs, buildTypeface(), ::forwardShortcutTouch,
+            openApp = { launchApp(it, exactActivity = true) },
+            openMenu = ::showHomeShortcutMenu
+        )
+    }
+
+    private fun forwardShortcutTouch(onApp: Boolean, event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) touchStartedOnApp = onApp
+        singleFingerDetector.onTouchEvent(event)
+    }
+
+    private fun showHomeShortcutMenu(app: AppInfo) {
+        AuthGate.authenticatePinOnly(
+            activity = requireActivity(),
+            prefs = prefs,
+            pinManager = PinManager(prefs),
+            enabled = prefs.lockLongPressMenusEnabled,
+            title = getString(R.string.pin_title_app_menu),
+            onSuccess = {
+                SlateListDialog(
+                    context = requireContext(),
+                    title = app.displayLabel(prefs.workMarkerStyle),
+                    items = listOf(getString(R.string.menu_remove_home_shortcut)),
+                    bgColor = prefs.backgroundColor
+                ) { _, _ -> setHomeShortcut(app, enabled = false) }.show()
+            }
+        )
+    }
+
+    private fun setHomeShortcut(app: AppInfo, enabled: Boolean) {
+        val retained = prefs.shortcutHomeApps
+        val key = app.homeShortcutKey
+        prefs.shortcutHomeApps = if (enabled) (retained + key).distinct() else retained - key
+        if (shortcutPage == ShortcutPage.HOME) renderShortcutHome(repository.getAllApps())
+    }
+
+    private fun openShortcutUtility(primary: Intent, fallback: Intent, @StringRes label: Int) {
+        for (intent in listOf(primary, fallback)) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(intent)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Some devices provide only the fallback intent.
+            } catch (_: SecurityException) {
+                // A device policy may make this handler unavailable.
+            }
+        }
+        Toast.makeText(requireContext(), label, Toast.LENGTH_SHORT).show()
+        showShortcutPage(ShortcutPage.LIBRARY)
     }
 
     /**
@@ -1900,7 +2040,12 @@ class AppDrawerFragment : Fragment() {
         return y
     }
 
-    private fun launchApp(app: AppInfo) {
+    private fun launchApp(app: AppInfo, exactActivity: Boolean = false) {
+        if (exactActivity && (app.key in prefs.hiddenApps ||
+                    (app.profile != null && !prefs.showWorkApps))) {
+            renderShortcutHome(repository.getAllApps())
+            return
+        }
         prefs.incrementUsage(app.key)
         // Optimistically clear notification highlight so it reverts immediately on return
         SlateNotificationService.clearHighlight(app.key)
@@ -1928,8 +2073,9 @@ class AppDrawerFragment : Fragment() {
             return
         }
 
-        val intent = requireContext().packageManager
-            .getLaunchIntentForPackage(app.packageName)
+        val intent = if (exactActivity) {
+            Intent.makeMainActivity(ComponentName(app.packageName, app.activityName))
+        } else requireContext().packageManager.getLaunchIntentForPackage(app.packageName)
         if (intent == null) {
             Toast.makeText(
                 requireContext(), getString(R.string.home_app_not_installed), Toast.LENGTH_SHORT
@@ -1954,6 +2100,8 @@ class AppDrawerFragment : Fragment() {
     private enum class AppMenuAction(@param:StringRes val label: Int) {
         PIN(R.string.menu_pin_to_top),
         UNPIN(R.string.menu_unpin),
+        ADD_HOME_SHORTCUT(R.string.menu_add_home_shortcut),
+        REMOVE_HOME_SHORTCUT(R.string.menu_remove_home_shortcut),
         APP_INFO(R.string.menu_app_info),
         HIDE(R.string.menu_hide),
         UNINSTALL(R.string.menu_uninstall),
@@ -1971,6 +2119,10 @@ class AppDrawerFragment : Fragment() {
         // Build the menu dynamically so folder entries appear only where relevant.
         val actions = buildList {
             add(if (isPinned) AppMenuAction.UNPIN else AppMenuAction.PIN)
+            if (shortcutHomeEnabled) {
+                add(if (app.homeShortcutKey in prefs.shortcutHomeApps) AppMenuAction.REMOVE_HOME_SHORTCUT
+                    else AppMenuAction.ADD_HOME_SHORTCUT)
+            }
             add(AppMenuAction.APP_INFO)
             add(AppMenuAction.HIDE)
             // ACTION_DELETE carries no user, so for a work app it would silently target the
@@ -2007,6 +2159,8 @@ class AppDrawerFragment : Fragment() {
                     buildAppList()
                 }
                 AppMenuAction.UNPIN -> { prefs.unpinApp(app.key); buildAppList() }
+                AppMenuAction.ADD_HOME_SHORTCUT -> setHomeShortcut(app, enabled = true)
+                AppMenuAction.REMOVE_HOME_SHORTCUT -> setHomeShortcut(app, enabled = false)
                 AppMenuAction.APP_INFO -> {
                     val profile = app.profile
                     if (profile == null) {

@@ -37,6 +37,15 @@ class MainActivity : AppCompatActivity() {
         applySystemBarColors()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? AppDrawerFragment)
+                ?.returnToShortcutHome()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (prefs.followSystemTheme) {

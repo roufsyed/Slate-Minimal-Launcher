@@ -59,6 +59,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_AWAITING_NOTIFICATION = "awaiting_notification_permission"
         private const val KEY_BATTERY_BANNER_DISMISSED = "battery_banner_dismissed_permanently"
         private const val KEY_HOMESCREEN_VIEW = "homescreen_view"
+        private const val KEY_SHORTCUT_HOME_ENABLED = "shortcut_home_enabled"
+        private const val KEY_SHORTCUT_HOME_APPS = "shortcut_home_apps"
         private const val KEY_ALPHA_FAST_SCROLL = "alpha_fast_scroll"
         private const val KEY_HIDDEN_APPS_SECURITY = "hidden_apps_security_enabled"
         private const val KEY_SHOW_WORK_APPS = "show_work_apps"
@@ -311,6 +313,18 @@ class PreferencesManager(context: Context) {
     var syncToLockscreen: Boolean
         get() = prefs.getBoolean(KEY_SYNC_TO_LOCKSCREEN, false)
         set(value) = prefs.edit().putBoolean(KEY_SYNC_TO_LOCKSCREEN, value).apply()
+
+    var shortcutHomeEnabled: Boolean
+        get() = devicePrefs.getBoolean(KEY_SHORTCUT_HOME_ENABLED, false)
+        set(value) = devicePrefs.edit().putBoolean(KEY_SHORTCUT_HOME_ENABLED, value).apply()
+
+    // Keep profile-specific component identities on this device. AppKey and class names
+    // cannot contain line breaks, so the list can preserve the user's addition order.
+    var shortcutHomeApps: List<String>
+        get() = devicePrefs.getString(KEY_SHORTCUT_HOME_APPS, null)
+            ?.lineSequence()?.filter(String::isNotEmpty)?.distinct()?.toList().orEmpty()
+        set(value) = devicePrefs.edit()
+            .putString(KEY_SHORTCUT_HOME_APPS, value.joinToString("\n")).apply()
 
     var pinnedApps: Set<String>
         get() = prefs.getStringSet(KEY_PINNED_APPS, emptySet()) ?: emptySet()

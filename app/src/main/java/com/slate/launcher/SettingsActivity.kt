@@ -498,6 +498,7 @@ class SettingsActivity : AppCompatActivity() {
             findViewById(R.id.switchSearch),
             findViewById(R.id.switchSearchOnHome),
             findViewById(R.id.switchHideStatusBar),
+            findViewById(R.id.switchShortcutHome),
             findViewById(R.id.switchSortByUsage),
             findViewById(R.id.switchLockOrientation),
             findViewById(R.id.switchNotifColor),
@@ -2329,6 +2330,11 @@ class SettingsActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
 
         setupLanguage(secondary)
+
+        findViewById<MaterialSwitch>(R.id.switchShortcutHome).apply {
+            isChecked = prefs.shortcutHomeEnabled
+            setOnCheckedChangeListener { _, checked -> prefs.shortcutHomeEnabled = checked }
+        }
 
         // Sort by usage - also gates Alphabetical fast scroll (see refreshAlphaFastScrollGate
         // below). Local closures are used to keep the cross-row dependency explicit and

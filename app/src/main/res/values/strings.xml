@@ -604,4 +604,17 @@
     <string name="symbol_arrow_right" translatable="false">→</string>
     <string name="symbol_arrow_up" translatable="false">↑</string>
     <string name="symbol_arrow_down" translatable="false">↓</string>
+
+    <string name="settings_shortcut_home">Shortcut home</string>
+    <string name="settings_shortcut_home_summary">Start on your shortcuts. Left and right swipes switch pages while enabled.</string>
+    <string name="shortcut_home_empty">Open the app library and long-press an app to add it here.</string>
+    <string name="shortcut_home_library">App library</string>
+    <string name="shortcut_home_dialer">Open phone dialer</string>
+    <string name="shortcut_home_camera">Open camera</string>
+    <string name="shortcut_dialer_unavailable">No phone dialer is available</string>
+    <string name="shortcut_camera_unavailable">No camera app is available</string>
+    <string name="shortcut_battery_level">Battery at %1$d%%</string>
+    <string name="shortcut_battery_charging">Charging, %1$d%%</string>
+    <string name="menu_add_home_shortcut">Add to shortcut home</string>
+    <string name="menu_remove_home_shortcut">Remove from shortcut home</string>
 </resources>

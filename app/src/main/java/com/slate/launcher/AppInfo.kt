@@ -14,6 +14,9 @@ data class AppInfo(
     /** Preference-space identity. Identical to [packageName] when [profile] is null. */
     val key: String get() = AppKey.of(packageName, profile?.serial)
 
+    /** Shortcut-home rows identify a launcher activity within its specific profile. */
+    val homeShortcutKey: String get() = "$key/$activityName"
+
     /**
      * Render-space label. Composed by [WorkMarker], never stored in [name].
      *
